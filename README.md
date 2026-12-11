@@ -67,7 +67,7 @@
 
 1. 克隆或下载本仓库到本地任意目录（例如 `D:\1tool\minimal-weather-widget`）：
    ```powershell
-   git clone https://github.com/Lucasyuanxy/minimal-weather-widget.git
+   git clone https://github.com/Lucasxyyuan/minimal-weather-widget.git
    cd minimal-weather-widget
    ```
 2. **首次运行**：直接双击 **`安装环境并启动.bat`**
