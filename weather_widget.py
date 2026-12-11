@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Apple Weather 极简风 · Windows 桌面时钟与天气预警挂件
+极简风 · Windows 桌面时钟与天气预警挂件
 核心特性：
 1. 顶部左右对称基线排版：左侧大号实时时间 + 可点击公/农历日期 + 星期；右侧右对齐天气大图标 + 实时大温度 + 体感温差/穿衣提示
 2. 光标自然跟随 48 小时平滑视窗：页面始终清爽展示 24 小时，无需点击抓取，鼠标从左向右自然滑过即以 60fps 丝滑平移浏览最多 48 小时天气，移开自动平滑归位
 3. 非模态独立置顶设置面板：定位与城市搜索全异步线程化，彻底杜绝因挂件桌面置底导致设置弹窗藏在后台或卡死的问题
-4. 独立【明天天气详情】模块 + 苹果经典横向多日温度区间滑轨 + 纯正桌面底层固定（永不浮于 App 上方）
+4. 独立【明天天气详情】模块 + 极简横向多日温度区间滑轨 + 纯正桌面底层固定（永不浮于 App 上方）
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ from PyQt6.QtWidgets import (
 
 import lunar_calendar as lc
 import weather_engine as we
-from ui_icons import APPLE_CYAN, APPLE_SUN, create_tray_icon, draw_minimal_umbrella, draw_weather_icon
+from ui_icons import ACCENT_CYAN, ACCENT_SUN, create_tray_icon, draw_minimal_umbrella, draw_weather_icon
 
 
 # ==============================================================================
@@ -440,9 +440,9 @@ class SettingsDialog(QDialog):
 
 
 # ==============================================================================
-# Apple 极简风主挂件
+# 极简风主挂件
 # ==============================================================================
-class AppleMinimalWeatherWidget(QWidget):
+class MinimalWeatherWidget(QWidget):
     CARD_W = 408
     CARD_H = 548
     PAD_X = 17
@@ -706,7 +706,7 @@ class AppleMinimalWeatherWidget(QWidget):
                     )
 
     # --------------------------------------------------------------------------
-    # Apple 极简风单画布渲染
+    # 极简风单画布渲染
     # --------------------------------------------------------------------------
     @staticmethod
     def _font(pt: float, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
@@ -770,7 +770,7 @@ class AppleMinimalWeatherWidget(QWidget):
         c_dim = QColor(255, 255, 255, 82)
         c_div = QColor(255, 255, 255, 18)
 
-        # 1. 外层 Apple 深空灰毛玻璃
+        # 1. 外层极简深空灰毛玻璃
         opacity = float(self.cfg.get("opacity", 0.88))
         alpha = int(max(125, min(248, round(opacity * 240))))
         bg = QLinearGradient(0, 0, 0, h)
@@ -920,7 +920,7 @@ class AppleMinimalWeatherWidget(QWidget):
         p.drawText(QRectF(px + 35.0, 123.0, inner_w - 46.0, 32.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, umb["title"])
 
         p.setFont(self._font(8.1, QFont.Weight.DemiBold if need_u else QFont.Weight.Normal))
-        p.setPen(APPLE_CYAN if (need_u or umb.get("has_tmr_warn")) else c_ter)
+        p.setPen(ACCENT_CYAN if (need_u or umb.get("has_tmr_warn")) else c_ter)
         p.drawText(QRectF(px + 10.0, 123.0, inner_w - 20.0, 32.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, umb["right_note"])
 
         # 5. 【24 小时视窗（光标自然滑过平滑延伸至 48 小时）】 (y = 163 .. 279, h = 116)
@@ -946,7 +946,7 @@ class AppleMinimalWeatherWidget(QWidget):
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 f"{hd['day_prefix']}{hd['hour_str']}  {hd['weather_label']}  {hd['temp']:.1f}° (体感 {hd['feels_like']:.1f}°)",
             )
-            p.setPen(APPLE_CYAN if hd["prob"] >= 30 else c_ter)
+            p.setPen(ACCENT_CYAN if hd["prob"] >= 30 else c_ter)
             p.drawText(
                 QRectF(px + 11.0, 167.0, track_x - px - 18.0, 18.0),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -1095,7 +1095,7 @@ class AppleMinimalWeatherWidget(QWidget):
 
             right_avail = max(60.0, (w - px - 11.0) - (mid_x + mid_w + 10.0))
             p.setFont(self._font(7.9, QFont.Weight.DemiBold if tmr["need_umbrella"] else QFont.Weight.Normal))
-            p.setPen(APPLE_CYAN if tmr["need_umbrella"] else c_ter)
+            p.setPen(ACCENT_CYAN if tmr["need_umbrella"] else c_ter)
             tip_elided = QFontMetricsF(p.font()).elidedText(tmr["rain_tip"], Qt.TextElideMode.ElideLeft, right_avail)
             p.drawText(QRectF(w - px - 11.0 - right_avail, 291.0, right_avail, 20.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, tip_elided)
 
@@ -1118,7 +1118,7 @@ class AppleMinimalWeatherWidget(QWidget):
                     if pd["prob"] >= 35:
                         draw_weather_icon(p, QRectF(cx0 + pw_col * 0.5 - 19.0, 335.0, 15.0, 15.0), pd["icon_kind"], pd["is_day"])
                         p.setFont(self._font(7.3, QFont.Weight.DemiBold))
-                        p.setPen(APPLE_CYAN)
+                        p.setPen(ACCENT_CYAN)
                         p.drawText(QRectF(cx0 + pw_col * 0.5 - 2.0, 335.0, 28.0, 15.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{pd['prob']}%")
                     else:
                         draw_weather_icon(p, QRectF(cx0 + (pw_col - 15.0) * 0.5, 335.0, 15.0, 15.0), pd["icon_kind"], pd["is_day"])
@@ -1127,7 +1127,7 @@ class AppleMinimalWeatherWidget(QWidget):
                     p.setPen(c_sec)
                     p.drawText(QRectF(cx0, 355.0, pw_col, 16.0), Qt.AlignmentFlag.AlignCenter, f"{pd['weather_label']} {pd['temp']}°")
 
-        # 7. Apple 横向多日趋势 + 恶劣天气摘要 (y = 387 .. 536, h = 149)
+        # 7. 极简横向多日趋势 + 恶劣天气摘要 (y = 387 .. 536, h = 149)
         days_box = QRectF(px, 387.0, inner_w, 149.0)
         self._draw_module_box(p, days_box)
         self.advisory_rect = QRectF(px + 8.0, 390.0, inner_w - 16.0, 22.0)
@@ -1135,7 +1135,7 @@ class AppleMinimalWeatherWidget(QWidget):
         if alerts:
             self.advisory_tip = "\n".join(f"• {a['tag']}：{a['detail']}" for a in alerts)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(APPLE_SUN)
+            p.setBrush(ACCENT_SUN)
             p.drawEllipse(QPointF(px + 14.5, 401.0), 2.5, 2.5)
 
             adv_str = " · ".join(a["tag"] for a in alerts[:4])
@@ -1183,7 +1183,7 @@ class AppleMinimalWeatherWidget(QWidget):
                 draw_weather_icon(p, QRectF(px + 90.0, ry + 3.4, 16.0, 16.0), d["icon_kind"], True)
                 if d["precip_prob"] >= 35:
                     p.setFont(self._font(7.3, QFont.Weight.DemiBold))
-                    p.setPen(APPLE_CYAN)
+                    p.setPen(ACCENT_CYAN)
                     p.drawText(QRectF(px + 108.0, ry, 32.0, row_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{d['precip_prob']}%")
 
                 cond_txt = d["weather_label"]
@@ -1211,7 +1211,7 @@ class AppleMinimalWeatherWidget(QWidget):
 
                 bar_grad = QLinearGradient(bx0, 0, bx0 + bw_bar, 0)
                 if d["t_min"] <= cold_th:
-                    bar_grad.setColorAt(0.0, APPLE_CYAN)
+                    bar_grad.setColorAt(0.0, ACCENT_CYAN)
                     bar_grad.setColorAt(1.0, QColor(255, 255, 255, 195))
                 else:
                     bar_grad.setColorAt(0.0, QColor(255, 255, 255, 115))
@@ -1571,7 +1571,7 @@ class AppleMinimalWeatherWidget(QWidget):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Apple 极简桌面时钟天气小工具")
+    parser = argparse.ArgumentParser(description="极简桌面时钟天气小工具")
     parser.add_argument("--demo-rain", action="store_true", help="预览降雨带伞模式")
     parser.add_argument("--hover-global", type=int, default=None, help="截图时模拟悬停第N全局小时(0..47)")
     parser.add_argument("--pan-hour", type=float, default=0.0, help="截图时模拟向后平移N小时(0..24)")
@@ -1585,7 +1585,7 @@ def main() -> None:
     f.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
     app.setFont(f)
 
-    widget = AppleMinimalWeatherWidget(
+    widget = MinimalWeatherWidget(
         demo_rain=args.demo_rain,
         screenshot_path=args.screenshot,
         initial_pan_h=args.pan_hour,

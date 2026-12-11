@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Apple Weather 极简风格高清矢量图标模块
-配色克制遵循 Apple HIG：纯白立体云朵、柔和暖金太阳 (#FFD60A)、清透冰蓝雨雪 (#64D2FF)
+极简风格高清矢量图标模块
+配色克制简约：纯白立体云朵、柔和暖金太阳 (#FFD60A)、清透冰蓝雨雪 (#64D2FF)
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ from PyQt6.QtGui import (
     QRadialGradient,
 )
 
-APPLE_SUN = QColor("#FFD60A")
-APPLE_CYAN = QColor("#64D2FF")
+ACCENT_SUN = QColor("#FFD60A")
+ACCENT_CYAN = QColor("#64D2FF")
 
 
 def _draw_cloud(painter: QPainter, cx: float, cy: float, scale: float, alpha_top: int = 248, alpha_bot: int = 195) -> None:
@@ -49,7 +49,7 @@ def _draw_cloud(painter: QPainter, cx: float, cy: float, scale: float, alpha_top
 def _draw_sun_core(painter: QPainter, cx: float, cy: float, r: float) -> None:
     grad = QRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 1.35)
     grad.setColorAt(0.0, QColor("#FFF3B0"))
-    grad.setColorAt(0.6, APPLE_SUN)
+    grad.setColorAt(0.6, ACCENT_SUN)
     grad.setColorAt(1.0, QColor("#FF9F0A"))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(grad))
@@ -68,7 +68,7 @@ def _draw_moon(painter: QPainter, cx: float, cy: float, r: float) -> None:
 
 
 def draw_weather_icon(painter: QPainter, rect: QRectF, kind: str, is_day: bool = True) -> None:
-    """Apple Weather 极简风格天气图标"""
+    """极简风格抗锯齿矢量天气图标"""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
@@ -103,7 +103,7 @@ def draw_weather_icon(painter: QPainter, rect: QRectF, kind: str, is_day: bool =
 
     elif kind in ("drizzle", "rain", "heavy_rain"):
         _draw_cloud(painter, cx, cy - 3.5 * s, 0.95 * s, 242, 188)
-        pen = QPen(APPLE_CYAN, max(1.6, 2.2 * s), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        pen = QPen(ACCENT_CYAN, max(1.6, 2.2 * s), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
         xs = [-5.5, 3.5] if kind == "drizzle" else ([-8.5, 0.0, 8.5] if kind == "rain" else [-10.5, -3.5, 3.5, 10.5])
         drop_len = 5.5 if kind == "drizzle" else (7.2 if kind == "rain" else 9.0)
@@ -130,7 +130,7 @@ def draw_weather_icon(painter: QPainter, rect: QRectF, kind: str, is_day: bool =
         bolt.lineTo(cx + 1.0 * s, cy + 10.5 * s)
         bolt.closeSubpath()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(APPLE_SUN)
+        painter.setBrush(ACCENT_SUN)
         painter.drawPath(bolt)
     else:
         _draw_cloud(painter, cx, cy + 2.0 * s, 0.95 * s, 248, 200)
@@ -139,18 +139,18 @@ def draw_weather_icon(painter: QPainter, rect: QRectF, kind: str, is_day: bool =
 
 
 def draw_minimal_umbrella(painter: QPainter, rect: QRectF, active: bool) -> None:
-    """绘制清晰高辨识度 Apple SF Symbols 风格波浪边雨伞图标（无需带伞与需带伞均清晰可见）"""
+    """绘制清晰高辨识度极简波浪边雨伞图标（无需带伞与需带伞均清晰可见）"""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     cx = rect.center().x()
     cy = rect.center().y() + 0.5
     s = min(rect.width(), rect.height()) / 24.0
-    col = APPLE_CYAN if active else QColor(255, 255, 255, 215)
+    col = ACCENT_CYAN if active else QColor(255, 255, 255, 215)
 
     # 需带伞时在伞顶上方点缀两颗精致冰蓝雨滴
     if active:
-        drop_pen = QPen(APPLE_CYAN, max(1.2, 1.4 * s), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        drop_pen = QPen(ACCENT_CYAN, max(1.2, 1.4 * s), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(drop_pen)
         painter.drawLine(QPointF(cx - 5.8 * s, cy - 9.8 * s), QPointF(cx - 6.8 * s, cy - 7.4 * s))
         painter.drawLine(QPointF(cx + 6.2 * s, cy - 9.8 * s), QPointF(cx + 5.2 * s, cy - 7.4 * s))
