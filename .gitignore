@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Local runtime config & weather cache (contains user location/preferences)
+data/
+temp/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller build artifacts
+build/
+build_temp/
+dist/
+*.spec
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+一键推送到GitHub.bat
