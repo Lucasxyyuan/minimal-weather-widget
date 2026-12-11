@@ -12,11 +12,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# PyInstaller build artifacts
+# PyInstaller build artifacts & local standalone binary (distributed via GitHub Releases)
 build/
 build_temp/
 dist/
 *.spec
+MinimalWeatherWidget.exe
 
 # OS / IDE files
 .DS_Store

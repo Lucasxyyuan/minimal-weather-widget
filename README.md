@@ -57,39 +57,26 @@
 
 ---
 
-## 快速开始（安装教程）
+## 快速开始（安装与使用教程）
 
-### 环境要求
-- 操作系统：**Windows 10 / Windows 11** (64-bit)
-- Python 环境：**Python 3.10 及以上**（若已安装 [`uv`](https://github.com/astral-sh/uv) 会自动使用 `uv` 极速部署）
+### 方式一：免安装直接运行独立 `.exe`（最推荐，无需安装 Python）
 
-### 方式一：双击脚本一键安装并启动（推荐）
+1. 前往右侧 **[Releases 页面](https://github.com/Lucasxyyuan/minimal-weather-widget/releases/latest)**（或点击直接下载 **[`MinimalWeatherWidget.exe`](https://github.com/Lucasxyyuan/minimal-weather-widget/releases/latest/download/MinimalWeatherWidget.exe)**）。
+2. 将 `MinimalWeatherWidget.exe` 放到任意固定文件夹（例如 `D:\1tool\weather-widget\`），**直接双击即可静默运行**。
+   - 所有城市设置与离线气象缓存会自动保存在 `.exe` 同级目录的 `data/` 文件夹下（纯绿色运行，不写 C 盘）。
+   - 如需随系统自启，在桌面挂件上**右键 → 勾选 `开机自动启动`** 即可自动注册当前 `.exe` 路径。
 
-1. 克隆或下载本仓库到本地任意目录（例如 `D:\1tool\minimal-weather-widget`）：
+### 方式二：通过 Python 源码运行（适合二次定制魔改）
+
+- 环境要求：**Windows 10 / 11** (64-bit)，**Python 3.10+**（支持 [`uv`](https://github.com/astral-sh/uv) 极速部署）
+
+1. 克隆仓库到本地：
    ```powershell
    git clone https://github.com/Lucasxyyuan/minimal-weather-widget.git
    cd minimal-weather-widget
    ```
-2. **首次运行**：直接双击 **`安装环境并启动.bat`**
-   - 脚本会自动在当前目录创建 `.venv` 虚拟环境、安装 `PyQt6` 并无黑框静默启动挂件。
-3. **日常启动**：双击 **`启动天气小工具.vbs`**（完全零黑框静默运行），或在挂件右键菜单中勾选 **`开机自动启动`**。
-
-### 方式二：命令行手动安装
-
-```powershell
-# 1. 创建虚拟环境
-python -m venv .venv
-
-# 2. 安装唯一依赖 PyQt6
-.\.venv\Scripts\pip install -r requirements.txt
-
-# 3. 无控制台窗口静默启动
-start "" .\.venv\Scripts\pythonw.exe weather_widget.py
-```
-
-### 方式三：打包为独立单文件 `.exe`（可选）
-
-如果希望在没有安装 Python 的电脑上直接运行，双击仓库内的 **`打包独立EXE(可选).bat`**，编译完成后即可在 `dist\WeatherAlertWidget.exe` 获取独立单文件程序。
+2. **首次运行**：双击 **`安装环境并启动.bat`**（自动创建 `.venv`、安装唯一依赖 `PyQt6` 并静默启动）。
+3. **日常启动**：双击 **`启动天气小工具.vbs`**（零黑框后台运行）。
 
 ---
 
@@ -120,18 +107,18 @@ start "" .\.venv\Scripts\pythonw.exe weather_widget.py
 ## 目录结构
 
 ```text
-weather-widget/
-├── weather_widget.py       # Apple 极简风单画布主界面、非模态设置面板、桌面置底与穿透交互
-├── weather_engine.py       # 纯标准库网络请求、国内防漂移定位、48h/明日分时/7日恶劣天气分析引擎
-├── ui_icons.py             # QPainter 抗锯齿矢量天气图标与三段波浪边雨伞图标渲染
-├── lunar_calendar.py       # 纯标准库 1900–2100 紫金山天文台农历、闰月、干支生肖与节日转换
-├── 启动天气小工具.vbs       # 日常推荐：完全零黑框静默启动器
-├── 安装环境并启动.bat       # 首次部署：自动创建 .venv 安装 PyQt6 并启动
-├── 启动天气小工具.bat       # 备用批处理启动脚本
-├── 打包独立EXE(可选).bat    # 一键使用 PyInstaller 打包独立单文件 EXE
-├── requirements.txt        # 极简依赖声明（仅 PyQt6）
-├── assets/                 # README 界面预览截图
-└── data/                   # 运行时自动生成的本地配置 config.json 与离线缓存（已加入 .gitignore）
+minimal-weather-widget/
+├── MinimalWeatherWidget.exe # 独立绿色单文件可执行程序（见 Releases 下载）
+├── weather_widget.py        # Apple 极简风单画布主界面、非模态设置面板、桌面置底与穿透交互
+├── weather_engine.py        # 纯标准库网络请求、国内防漂移定位、48h/明日分时/7日恶劣天气分析引擎
+├── ui_icons.py              # QPainter 抗锯齿矢量天气图标与三段波浪边雨伞图标渲染
+├── lunar_calendar.py        # 纯标准库 1900–2100 紫金山天文台农历、闰月、干支生肖与节日转换
+├── 启动天气小工具.vbs        # 源码模式：完全零黑框静默启动器
+├── 安装环境并启动.bat        # 源码模式：首次自动创建 .venv 安装 PyQt6 并启动
+├── 启动天气小工具.bat        # 源码模式：备用批处理启动脚本
+├── requirements.txt         # 极简依赖声明（仅 PyQt6）
+├── assets/                  # README 界面预览截图
+└── data/                    # 运行时自动生成的同级本地配置 config.json 与离线缓存
 ```
 
 ---

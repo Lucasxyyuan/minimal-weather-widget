@@ -19,7 +19,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+BASE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -157,7 +158,10 @@ def set_autostart_enabled(enabled: bool) -> bool:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, STARTUP_REG_PATH, 0, winreg.KEY_SET_VALUE) as key:
             if enabled:
-                cmd = f'wscript.exe "{VBS_LAUNCHER_PATH}"'
+                if IS_FROZEN:
+                    cmd = f'"{Path(sys.executable).resolve()}"'
+                else:
+                    cmd = f'wscript.exe "{VBS_LAUNCHER_PATH}"'
                 winreg.SetValueEx(key, STARTUP_APP_NAME, 0, winreg.REG_SZ, cmd)
             else:
                 try:
