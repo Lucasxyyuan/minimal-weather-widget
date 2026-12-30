@@ -1570,7 +1570,54 @@ class MinimalWeatherWidget(QWidget):
             QApplication.instance().quit()
 
 
+def _detach_windows_console() -> None:
+    """
+    彻底脱离 Windows 控制台窗口（兼容 uv venv 下 pythonw.exe 拉起 python.exe 子进程产生黑框的情况）。
+    脱离后黑框立即自动销毁，且关闭任何 CMD/终端窗口均不会终止桌面挂件进程。
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        hwnd_con = ctypes.windll.kernel32.GetConsoleWindow()
+        if hwnd_con:
+            ctypes.windll.user32.ShowWindow(hwnd_con, 0)  # SW_HIDE 先瞬时隐藏，消除闪烁
+            ctypes.windll.kernel32.FreeConsole()
+        devnull_out = open(os.devnull, "w", encoding="utf-8", errors="ignore")
+        devnull_in = open(os.devnull, "r", encoding="utf-8", errors="ignore")
+        sys.stdout = devnull_out
+        sys.stderr = devnull_out
+        sys.stdin = devnull_in
+    except Exception:
+        pass
+
+
+_SINGLE_INSTANCE_MUTEX = None
+
+
+def _acquire_single_instance() -> bool:
+    """防止重复双击启动多个重叠挂件实例"""
+    global _SINGLE_INSTANCE_MUTEX
+    if sys.platform != "win32":
+        return True
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+        handle = kernel32.CreateMutexW(None, False, "Local\\MinimalWeatherAlertWidget_SingleInstance")
+        if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            return False
+        _SINGLE_INSTANCE_MUTEX = handle
+        return True
+    except Exception:
+        return True
+
+
 def main() -> None:
+    if "--help" not in sys.argv and "-h" not in sys.argv and "--screenshot" not in sys.argv:
+        _detach_windows_console()
+        if not _acquire_single_instance():
+            sys.exit(0)
+
     parser = argparse.ArgumentParser(description="极简桌面时钟天气小工具")
     parser.add_argument("--demo-rain", action="store_true", help="预览降雨带伞模式")
     parser.add_argument("--hover-global", type=int, default=None, help="截图时模拟悬停第N全局小时(0..47)")

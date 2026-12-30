@@ -27,4 +27,9 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 echo [OK] Setup complete! Launching widget silently...
-start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0weather_widget.py"
+for %%F in ("%~dp0*.vbs") do (
+    start "" wscript.exe //B "%%~fF"
+    exit /b 0
+)
+powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%~dp0.venv\Scripts\pythonw.exe' -ArgumentList '\"%~dp0weather_widget.py\"' -WorkingDirectory '%~dp0' -WindowStyle Hidden"
+exit /b 0
