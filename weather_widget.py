@@ -64,6 +64,7 @@ from PyQt6.QtWidgets import (
 import lunar_calendar as lc
 import weather_engine as we
 from ui_icons import ACCENT_CYAN, ACCENT_SUN, create_tray_icon, draw_minimal_umbrella, draw_weather_icon
+from weather_fx import WeatherSceneFX
 
 
 # ==============================================================================
@@ -444,7 +445,7 @@ class SettingsDialog(QDialog):
 # ==============================================================================
 class MinimalWeatherWidget(QWidget):
     CARD_W = 408
-    CARD_H = 548
+    CARD_H = 558
     PAD_X = 17
 
     def __init__(
@@ -453,6 +454,7 @@ class MinimalWeatherWidget(QWidget):
         screenshot_path: Optional[str] = None,
         initial_pan_h: float = 0.0,
         force_lunar: Optional[bool] = None,
+        fx_override: Optional[str] = None,
     ):
         super().__init__()
         self.cfg = we.load_config()
@@ -468,11 +470,14 @@ class MinimalWeatherWidget(QWidget):
         self.settings_dlg: Optional[SettingsDialog] = None
 
         self.demo_mode = demo_rain
+        self.fx_preview_mode: str = fx_override or ("rain" if demo_rain else "auto")
         self.screenshot_path = screenshot_path
         self.is_syncing = False
         self._last_notified_sig = ""
         self._last_hour_bucket = time.localtime().tm_hour
         self._last_clock_hm = datetime.now().strftime("%H:%M")
+
+        self.scene_fx = WeatherSceneFX(self.CARD_W, self.CARD_H)
 
         # 光标自然跟随 48 小时平滑滑动状态（无需点击抓取）
         self.drag_offset: Optional[QPoint] = None
@@ -501,6 +506,12 @@ class MinimalWeatherWidget(QWidget):
 
         if self.raw_data:
             self._rebuild_summary(self.raw_data, allow_notify=False)
+
+        # 30fps 全卡片动态天气粒子与光影定时器（关闭特效时自动停表保持 0% CPU）
+        self.fx_timer = QTimer(self)
+        self.fx_timer.setInterval(33)
+        self.fx_timer.timeout.connect(self._on_fx_tick)
+        self._update_fx_timer_state()
 
         # 60fps 阻尼平滑跟随动画定时器（仅在光标滑过图表过渡期间启动，静止时自动停表保持 0% CPU）
         self.glide_timer = QTimer(self)
@@ -566,6 +577,32 @@ class MinimalWeatherWidget(QWidget):
             self.move(x, y)
         elif avail:
             self.move(avail.right() - self.width() - 26, avail.top() + 30)
+
+    def _on_fx_tick(self) -> None:
+        if not self.isVisible() or not self.cfg.get("dynamic_fx", True):
+            return
+        self.scene_fx.step(0.033)
+        self.update()
+
+    def _update_fx_timer_state(self) -> None:
+        if self.cfg.get("dynamic_fx", True):
+            if not self.fx_timer.isActive():
+                self.fx_timer.start()
+        else:
+            if self.fx_timer.isActive():
+                self.fx_timer.stop()
+
+    def _sync_fx_scene_from_summary(self, summary: Dict[str, Any]) -> None:
+        mode = self.fx_preview_mode
+        if mode == "auto":
+            ts = summary["temp_summary"]
+            self.scene_fx.set_scene(ts["icon_kind"], ts["is_day"])
+        elif mode == "sun_day":
+            self.scene_fx.set_scene("sun", True)
+        elif mode == "sun_night":
+            self.scene_fx.set_scene("sun", False)
+        else:
+            self.scene_fx.set_scene(mode, True)
 
     def _on_clock_tick(self) -> None:
         cur_hm = datetime.now().strftime("%H:%M")
@@ -658,27 +695,31 @@ class MinimalWeatherWidget(QWidget):
     def _rebuild_summary(self, raw: Dict[str, Any], allow_notify: bool = False) -> None:
         summary = we.analyze_weather(raw, self.cfg)
 
-        if self.demo_mode:
+        if self.fx_preview_mode != "auto":
             summary = copy.deepcopy(summary)
-            summary["umbrella"] = {
-                "status": "raining_now",
-                "need_umbrella": True,
-                "title": "正在中雨 · 出门务必带伞",
-                "right_note": "约 18:00 渐停",
-                "max_prob": 92,
+            preset_map = {
+                "sun_day": ("晴", "sun", True, False, "今日阳光明媚 · 无需带伞", "紫外线适中"),
+                "sun_night": ("晴夜", "sun", False, False, "今夜晴朗无雨 · 无需带伞", "夜间微凉"),
+                "partly_cloudy": ("多云", "partly_cloudy", True, False, "多云天气 · 无需带伞", "体感舒适"),
+                "cloudy": ("阴", "cloudy", True, False, "阴天无雨 · 无需带伞", "云层较厚"),
+                "fog": ("浓雾", "fog", True, False, "有雾能见度低 · 注意慢行", "湿度较高"),
+                "rain": ("中雨", "rain", True, True, "正在中雨 · 出门务必带伞", "约 18:00 渐停"),
+                "heavy_rain": ("大雨", "heavy_rain", True, True, "大雨倾盆 · 出门务必带伞", "注意防雨防积水"),
+                "thunder": ("雷阵雨", "thunder", True, True, "雷阵雨 · 务必带伞注意防雷", "短时强降水"),
+                "snow": ("小雪", "snow", True, True, "正在飘雪 · 出门带伞注意防滑", "路面湿冷"),
             }
-            summary["temp_summary"]["weather_label"] = "中雨"
-            summary["temp_summary"]["icon_kind"] = "rain"
-            summary["temp_summary"]["diff_text"] = "比昨天冷 4.8°"
-            for idx, h in enumerate(summary["hourly_48"][:8]):
-                h["prob"] = max(h["prob"], [90, 85, 80, 65, 55, 40, 25, 15][idx])
-                h["is_wet"] = idx < 5
-                if idx < 5:
-                    h["icon_kind"] = "rain"
-                    h["weather_label"] = "中雨" if idx < 2 else "小雨"
-                    h["mm"] = round(2.6 - idx * 0.4, 1)
+            if self.fx_preview_mode in preset_map:
+                w_lbl, w_ico, is_d, need_u, u_title, u_right = preset_map[self.fx_preview_mode]
+                summary["temp_summary"]["weather_label"] = w_lbl
+                summary["temp_summary"]["icon_kind"] = w_ico
+                summary["temp_summary"]["is_day"] = is_d
+                summary["umbrella"]["need_umbrella"] = need_u
+                summary["umbrella"]["status"] = "raining_now" if need_u else "no_rain"
+                summary["umbrella"]["title"] = u_title
+                summary["umbrella"]["right_note"] = u_right
 
         self.summary = summary
+        self._sync_fx_scene_from_summary(summary)
         umb = summary["umbrella"]
         ts = summary["temp_summary"]
         city = self.cfg.get("city_name", "武汉")
@@ -770,24 +811,35 @@ class MinimalWeatherWidget(QWidget):
         c_dim = QColor(255, 255, 255, 82)
         c_div = QColor(255, 255, 255, 18)
 
-        # 1. 外层极简深空灰毛玻璃
+        # 1. 外层极简深空灰毛玻璃 + 全卡片沉浸式动态天气背景层（严格裁剪在 20px 圆角内）
         opacity = float(self.cfg.get("opacity", 0.88))
         alpha = int(max(125, min(248, round(opacity * 240))))
         bg = QLinearGradient(0, 0, 0, h)
         bg.setColorAt(0.0, QColor(30, 30, 32, alpha))
         bg.setColorAt(1.0, QColor(20, 20, 22, min(252, alpha + 8)))
 
-        p.setPen(QPen(QColor(255, 255, 255, 30), 1.0))
-        p.setBrush(QBrush(bg))
-        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 20.0, 20.0)
+        card_rect = QRectF(0.5, 0.5, w - 1.0, h - 1.0)
+        card_path = QPainterPath()
+        card_path.addRoundedRect(card_rect, 20.0, 20.0)
 
-        # 2. 顶部极简辅助栏：左侧定位城市胶囊 <──> 右侧刷新 / 固定桌面 / 设置（去掉与大时钟重复的时间数字）
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(bg))
+        p.drawPath(card_path)
+
+        fx_on = bool(self.cfg.get("dynamic_fx", True))
+        if fx_on:
+            p.save()
+            p.setClipPath(card_path)
+            self.scene_fx.render_background(p)
+            p.restore()
+
+        # 2. 顶部极简辅助栏：左侧定位城市胶囊 <──> 右侧刷新 / 固定桌面 / 设置
         self.btn_rects.clear()
         city = self.cfg.get("city_name", "武汉")
         prov = self.cfg.get("admin1", "")
         city_label = f"{city} · {prov}" if (prov and prov != city) else city
-        if self.demo_mode:
-            city_label += "  (降雨预览)"
+        if self.fx_preview_mode != "auto" and not self.screenshot_path:
+            city_label += " (特效预览)"
 
         p.setFont(self._font(8.8, QFont.Weight.DemiBold))
         city_w = QFontMetricsF(p.font()).horizontalAdvance(city_label) + 12.0
@@ -816,6 +868,12 @@ class MinimalWeatherWidget(QWidget):
                 upd_str,
             )
 
+        # 右上角控制按钮附带柔和半透暗底胶囊，确保晴天右上角暖阳照耀时图标依然清晰锐利
+        pill_bg_alpha = 115 if (fx_on and self.scene_fx.kind == "sun" and self.scene_fx.is_day) else 42
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(18, 18, 22, pill_bg_alpha))
+        p.drawRoundedRect(QRectF(w - px - 72.0, 8.5, 75.0, 23.0), 8.0, 8.0)
+
         bx = w - px - 21.0
         for key in ("settings", "pin", "refresh"):
             r_btn = QRectF(bx, 10.0, 21.0, 20.0)
@@ -824,9 +882,9 @@ class MinimalWeatherWidget(QWidget):
             is_act = key == "pin" and bool(self.cfg.get("locked", False))
             if is_hov or is_act:
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(255, 255, 255, 34 if is_act else 20))
+                p.setBrush(QColor(255, 255, 255, 38 if is_act else 24))
                 p.drawRoundedRect(r_btn, 6.0, 6.0)
-            self._draw_header_glyph(p, r_btn, key, c_white if (is_hov or is_act) else c_ter, is_act)
+            self._draw_header_glyph(p, r_btn, key, c_white if (is_hov or is_act) else c_sec, is_act)
             bx -= 24.0
 
         # 3. 顶部左右对称基线区 (Left: 大时间 + 日期/农历 + 星期  <──对称基线──>  Right: 大图标+大温度 + 高低温体感 + 温差穿衣)
@@ -1223,6 +1281,22 @@ class MinimalWeatherWidget(QWidget):
                 p.setPen(c_white)
                 p.drawText(QRectF(track_rx + track_rw + 6.0, ry, 28.0, row_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{d['t_max']}°")
 
+        # 8. 前景动态粒子层（细微前景雨滴/雪花 + 最底部无遮挡地面雨滴溅射水花与扩散涟漪）与卡片描边
+        if fx_on:
+            p.save()
+            p.setClipPath(card_path)
+            self.scene_fx.render_foreground(p)
+            p.restore()
+
+        rim_col = QColor(255, 255, 255, 32)
+        if fx_on and self.scene_fx.kind == "sun" and self.scene_fx.is_day:
+            rim_col = QColor(255, 224, 130, 56)
+        elif fx_on and self.scene_fx.kind in ("rain", "heavy_rain", "thunder", "snow"):
+            rim_col = QColor(145, 222, 255, 48)
+        p.setPen(QPen(rim_col, 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(card_path)
+
     # --------------------------------------------------------------------------
     # 鼠标移动（光标自然跟随浏览 48 小时，无需点击抓取）、点击与桌面拖拽
     # --------------------------------------------------------------------------
@@ -1408,10 +1482,20 @@ class MinimalWeatherWidget(QWidget):
 
         self.tray_menu.addSeparator()
 
-        self.act_demo = QAction("预览“下雨需带伞”状态", self.tray_menu)
-        self.act_demo.setCheckable(True)
-        self.act_demo.triggered.connect(self.toggle_demo_mode)
-        self.tray_menu.addAction(self.act_demo)
+        self.act_fx_toggle = QAction("开启全卡片动态天气特效", self.tray_menu)
+        self.act_fx_toggle.setCheckable(True)
+        self.act_fx_toggle.triggered.connect(self.toggle_dynamic_fx)
+        self.tray_menu.addAction(self.act_fx_toggle)
+
+        self.fx_submenu = self.tray_menu.addMenu("动态天气场景预览")
+        self.fx_submenu.setStyleSheet(self.tray_menu.styleSheet())
+        self.fx_scene_actions: Dict[str, QAction] = {}
+        for sc_key, sc_title in WeatherSceneFX.SCENE_PRESETS:
+            act_sc = QAction(sc_title, self.fx_submenu)
+            act_sc.setCheckable(True)
+            act_sc.triggered.connect(lambda _chk=False, k=sc_key: self.set_fx_preview_scene(k))
+            self.fx_submenu.addAction(act_sc)
+            self.fx_scene_actions[sc_key] = act_sc
 
         act_ref = QAction("立即刷新天气", self.tray_menu)
         act_ref.triggered.connect(lambda: self.refresh_weather(relocate=False))
@@ -1439,7 +1523,9 @@ class MinimalWeatherWidget(QWidget):
         self.act_lock.setChecked(bool(self.cfg.get("locked", False)))
         self.act_lunar.setChecked(bool(self.cfg.get("show_lunar", False)))
         self.act_auto.setChecked(we.is_autostart_enabled())
-        self.act_demo.setChecked(self.demo_mode)
+        self.act_fx_toggle.setChecked(bool(self.cfg.get("dynamic_fx", True)))
+        for sc_key, act_sc in self.fx_scene_actions.items():
+            act_sc.setChecked(self.fx_preview_mode == sc_key)
 
     def contextMenuEvent(self, event) -> None:
         self._sync_menu_actions()
@@ -1495,10 +1581,28 @@ class MinimalWeatherWidget(QWidget):
                 3000,
             )
 
-    def toggle_demo_mode(self) -> None:
-        self.demo_mode = not self.demo_mode
+    def toggle_dynamic_fx(self) -> None:
+        self.cfg["dynamic_fx"] = not bool(self.cfg.get("dynamic_fx", True))
+        we.save_config(self.cfg)
+        self._update_fx_timer_state()
+        self.update()
+
+    def set_fx_preview_scene(self, scene_key: str) -> None:
+        self.fx_preview_mode = scene_key
+        if not self.cfg.get("dynamic_fx", True):
+            self.cfg["dynamic_fx"] = True
+            we.save_config(self.cfg)
+            self._update_fx_timer_state()
         if self.raw_data:
             self._rebuild_summary(self.raw_data, allow_notify=False)
+        else:
+            if scene_key == "sun_day":
+                self.scene_fx.set_scene("sun", True)
+            elif scene_key == "sun_night":
+                self.scene_fx.set_scene("sun", False)
+            elif scene_key != "auto":
+                self.scene_fx.set_scene(scene_key, True)
+            self.update()
 
     def open_settings(self) -> None:
         """非模态置顶打开设置面板，挂件旁就近弹出，绝不卡死主界面或被其他窗口遮挡"""
@@ -1554,6 +1658,13 @@ class MinimalWeatherWidget(QWidget):
         if not self.screenshot_path:
             return
         try:
+            # 预推进物理粒子帧，使雨滴已充分落至底部激起水花涟漪、雪花散布全屏进入消融区间
+            for _ in range(95):
+                self.scene_fx.step(0.033)
+            if self.scene_fx.kind == "thunder":
+                self.scene_fx._spawn_lightning()
+            self.repaint()
+
             out = Path(self.screenshot_path)
             out.parent.mkdir(parents=True, exist_ok=True)
             canvas = QPixmap(self.width() + 32, self.height() + 32)
@@ -1620,6 +1731,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="极简桌面时钟天气小工具")
     parser.add_argument("--demo-rain", action="store_true", help="预览降雨带伞模式")
+    parser.add_argument("--fx-scene", type=str, default=None, help="预览指定动态天气场景(sun_day/rain/heavy_rain/snow/thunder/fog/cloudy/sun_night)")
     parser.add_argument("--hover-global", type=int, default=None, help="截图时模拟悬停第N全局小时(0..47)")
     parser.add_argument("--pan-hour", type=float, default=0.0, help="截图时模拟向后平移N小时(0..24)")
     parser.add_argument("--lunar", action="store_true", help="截图时显示农历日期")
@@ -1637,6 +1749,7 @@ def main() -> None:
         screenshot_path=args.screenshot,
         initial_pan_h=args.pan_hour,
         force_lunar=True if args.lunar else None,
+        fx_override=args.fx_scene,
     )
     if args.hover_global is not None:
         widget.hover_global_idx = max(0, min(47, args.hover_global))

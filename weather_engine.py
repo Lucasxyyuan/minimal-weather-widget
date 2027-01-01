@@ -46,6 +46,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "always_on_top": False,
     "locked": False,
     "show_lunar": False,
+    "dynamic_fx": True,
     "click_through": False,
     "desktop_notify": True,
     "pos_x": None,
